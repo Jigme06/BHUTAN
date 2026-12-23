@@ -1,11 +1,11 @@
 import streamlit as st
 import base64
 from engine import KnowledgeEngine
-import streamlit_mermaid as stmd
 import pandas as pd
 import json
 from datetime import datetime
-
+import db
+import sync
 
 def get_base64(file_path):
     with open(file_path, "rb") as f:
@@ -14,6 +14,30 @@ def get_base64(file_path):
 
 
 bg = get_base64("images/gmcbg.jpeg")
+
+st.divider()
+
+st.subheader("THE WEATHER TODAY")
+
+db.init_db()
+
+if st.button("Sync Weather Now"):
+    try:
+        snapshot = sync.sync_weather()
+        st.success(f"Synced: {snapshot['temp_c']} °C, {snapshot['precipitation']} mm")
+    except Exception as exc:
+        st.error(f"Sync failed: {exc}")
+
+rows = db.fetch_weather(limit=1)
+
+if not rows:
+    st.info("No weather recorded yet. Click **Sync Weather Now**.")
+else:
+    latest = rows[0]
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Temperature (°C)", latest["temp_c"])
+    col2.metric("Precipitation (mm)", latest["precipitation"])
+    col3.caption(f"Last updated (UTC): {latest['fetched_at']}")
 
 st.markdown(f"""
 <style>
@@ -88,36 +112,11 @@ with st.expander("What is GMC?"):
 with open("data/gmchistory.json","r") as f:
     events = json.load(f)
 
-with st.expander("The Journey"):
-    st.write("I'm currently figuring out the mechanics might be awhile.")
-
-    def parse_event_date(item):
-        date_str = item["date"].strip()
-        for fmt in ("%B %d, %Y", "%B %Y"):
-            try:
-                return datetime.strptime(date_str, fmt)
-            except ValueError:
-                pass
-        return datetime.min
-
-    sorted_events = sorted(events, key=parse_event_date)
-
-    mermaid_code = "timeline\n    title History of Gelephu Mindfulness City\n"
-    date_dict = {}
 
 
-    for item in sorted_events:
-        date_str = item["date"].strip()
-        event_title = item["event"]
 
-        if date_str not in date_dict:
-            date_dict[date_str] = []
-        date_dict[date_str].append(event_title)
 
-    for dt, titles in date_dict.items():
-        titles_str = " : ".join(titles)
-        mermaid_code += f"    {dt} : {titles_str}\n"
     
 
-    stmd.st_mermaid(mermaid_code)
+  
  
